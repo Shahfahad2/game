@@ -368,6 +368,32 @@
           <option value="wildJungle">Wild Jungle (Tiger, Lion, Cheetah, Leopard)</option>
           <option value="birdsParrots">Birds & Parrots (Parrot, Eagle, Owl, Swan)</option>
           <option value="mixedZoo">Mixed Zoo (Tiger, Lion, Parrot, Owl, Fox, Elephant)</option>
+          <option value="oceanSea">Ocean & Sea (Dolphin, Shark, Octopus, Fish)</option>
+          <option value="farmPets">Farm & Cute Pets (Dog, Cat, Rabbit, Duck, Horse)</option>
+          <option value="insects">Insects & Butterflies (Butterfly, Bee, Ladybug)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="singleChar">Single Character (Optional)</label>
+        <select id="singleChar">
+          <option value="all" selected>Mixed (From Preset Above)</option>
+          <option value="🦜|bird|fast">🦜 Parrot</option>
+          <option value="🦅|bird|slow">🦅 Eagle</option>
+          <option value="🦉|bird|slow">🦉 Owl</option>
+          <option value="🦢|bird|slow">🦢 Swan</option>
+          <option value="🦋|bird|fast">🦋 Butterfly</option>
+          <option value="🐝|bird|fast">🐝 Bee</option>
+          <option value="🐬|bird|fast">🐬 Dolphin</option>
+          <option value="🦈|bird|fast">🦈 Shark</option>
+          <option value="🐅|walker|fast">🐅 Tiger</option>
+          <option value="🦁|walker|fast">🦁 Lion</option>
+          <option value="🐆|walker|fast">🐆 Cheetah</option>
+          <option value="🦊|walker|fast">🦊 Fox</option>
+          <option value="🐘|walker|slow">🐘 Elephant</option>
+          <option value="🐕|walker|fast">🐕 Dog</option>
+          <option value="🐈|walker|fast">🐈 Cat</option>
+          <option value="🐇|walker|fast">🐇 Rabbit</option>
+          <option value="🦆|bird|slow">🦆 Duck</option>
         </select>
       </div>
       <button id="defaultBirdBtn" class="reset-btn">🐦 Reset to Default Bird</button>
@@ -483,6 +509,28 @@ const PRESET_LISTS = {
     { char: '🦊', type: 'walker', pace: 'fast' },
     { char: '🦅', type: 'bird', pace: 'slow' },
     { char: '🐯', type: 'walker', pace: 'fast' }
+  ],
+  oceanSea: [
+    { char: '🐬', type: 'bird', pace: 'fast' },
+    { char: '🦈', type: 'bird', pace: 'fast' },
+    { char: '🐠', type: 'bird', pace: 'fast' },
+    { char: '🐳', type: 'bird', pace: 'slow' },
+    { char: '🐙', type: 'bird', pace: 'slow' },
+    { char: '🦀', type: 'walker', pace: 'fast' }
+  ],
+  farmPets: [
+    { char: '🐕', type: 'walker', pace: 'fast' },
+    { char: '🐈', type: 'walker', pace: 'fast' },
+    { char: '🐇', type: 'walker', pace: 'fast' },
+    { char: '🦆', type: 'bird', pace: 'slow' },
+    { char: '🐓', type: 'walker', pace: 'fast' },
+    { char: '🐎', type: 'walker', pace: 'fast' }
+  ],
+  insects: [
+    { char: '🦋', type: 'bird', pace: 'fast' },
+    { char: '🐝', type: 'bird', pace: 'fast' },
+    { char: '🐞', type: 'walker', pace: 'fast' },
+    { char: '🦋', type: 'bird', pace: 'slow' }
   ]
 };
 
@@ -572,6 +620,8 @@ function initItems(randomize = false) {
   updateStatusLabel();
 
   const presetKey = document.getElementById('presetSet').value;
+  const singleVal = document.getElementById('singleChar').value;
+  const singleParts = singleVal !== 'all' ? singleVal.split('|') : null;
   const pool = PRESET_LISTS[presetKey] || null;
 
   items = [];
@@ -584,7 +634,9 @@ function initItems(randomize = false) {
       const phase = Math.random() * Math.PI * 2;
       const moveSpeed = 2.0 + Math.random() * 0.7;
       const cadenceSpeed = 6.2 + Math.random() * 1.8;
-      const chosen = pool ? pool[Math.floor(Math.random() * pool.length)] : null;
+      const chosen = singleParts
+        ? { char: singleParts[0], type: singleParts[1], pace: singleParts[2] }
+        : (pool ? pool[Math.floor(Math.random() * pool.length)] : null);
 
       items.push({
         r,
@@ -605,9 +657,15 @@ function initItems(randomize = false) {
 
 function rebuildPresetEmojis() {
   const presetKey = document.getElementById('presetSet').value;
+  const singleVal = document.getElementById('singleChar').value;
+  const singleParts = singleVal !== 'all' ? singleVal.split('|') : null;
   const pool = PRESET_LISTS[presetKey] || null;
   for (const item of items) {
-    if (pool) {
+    if (singleParts) {
+      item.presetEmoji = singleParts[0];
+      item.locomotionType = singleParts[1];
+      item.pace = singleParts[2];
+    } else if (pool) {
       const chosen = pool[Math.floor(Math.random() * pool.length)];
       item.presetEmoji = chosen.char;
       item.locomotionType = chosen.type;
@@ -1209,6 +1267,7 @@ function render(timeMs) {
     ctx.fillText(ROWS[r], 58, ry);
   }
 
+  const singleVal = document.getElementById('singleChar').value;
   const baseSize = parseInt(document.getElementById('charScale').value, 10) || 106;
   const presetKey = document.getElementById('presetSet').value;
 
@@ -1228,7 +1287,7 @@ function render(timeMs) {
 
     const activeMedia = (item.isOdd && oddMedia) ? oddMedia : (normalMedia || oddMedia);
 
-    if (presetKey !== 'none' && item.presetEmoji) {
+    if (singleVal !== 'all' || (presetKey !== 'none' && item.presetEmoji)) {
       const sprite = getEmojiSprite(item.presetEmoji);
       drawAnimatedSprite(ctx, sprite, baseX, baseY, item, t, baseSize, darkBg, false);
     } else if (activeMedia) {
@@ -1300,6 +1359,11 @@ document.getElementById('oddUpload').addEventListener('change', async (e) => {
 });
 
 document.getElementById('presetSet').addEventListener('change', () => {
+  document.getElementById('singleChar').value = 'all';
+  rebuildPresetEmojis();
+});
+
+document.getElementById('singleChar').addEventListener('change', () => {
   rebuildPresetEmojis();
 });
 
