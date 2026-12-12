@@ -352,16 +352,16 @@
     <div class="panel-card">
       <div class="panel-title">Media & Characters</div>
       <div class="upload-row">
-        <label class="upload-btn" for="normalUpload">📤 Normal Image / GIF</label>
-        <input type="file" id="normalUpload" accept="image/*,.gif">
+        <label class="upload-btn" for="normalUpload">📤 Upload Main Character (Img / GIF / Video)</label>
+        <input type="file" id="normalUpload" accept="image/*,.gif,video/*">
         <img id="normalPreview" class="preview-thumb" alt="Normal" style="display:none;">
       </div>
       <div class="upload-row">
-        <label class="upload-btn odd-btn" for="oddUpload">✨ Odd Image / GIF</label>
-        <input type="file" id="oddUpload" accept="image/*,.gif">
+        <label class="upload-btn odd-btn" for="oddUpload">✨ Upload Odd Character (Img / GIF / Video)</label>
+        <input type="file" id="oddUpload" accept="image/*,.gif,video/*">
         <img id="oddPreview" class="preview-thumb" alt="Odd" style="display:none;">
       </div>
-      <div class="field">
+      <div class="field" style="display:none;">
         <label for="presetSet">Animals / Birds Preset</label>
         <select id="presetSet">
           <option value="none" selected>Custom / Uploaded / Bird</option>
@@ -373,7 +373,7 @@
           <option value="insects">Insects & Butterflies (Butterfly, Bee, Ladybug)</option>
         </select>
       </div>
-      <div class="field">
+      <div class="field" style="display:none;">
         <label for="singleChar">Single Character (Optional)</label>
         <select id="singleChar">
           <option value="all" selected>Mixed (From Preset Above)</option>
@@ -831,8 +831,60 @@ function cleanFrameBackground(source) {
   return autoCropTransparent(offCanvas);
 }
 
-// Lightweight GIF parser using ImageDecoder (modern browsers) with fallback to Image element
+// Lightweight GIF + Video parser
 async function loadMediaFile(file) {
+  const isVideo = file.type.startsWith('video/') || /\.(mp4|webm|mov|m4v)$/i.test(file.name);
+  if (isVideo) {
+    const objUrl = URL.createObjectURL(file);
+    try {
+      const video = document.createElement('video');
+      video.muted = true;
+      video.playsInline = true;
+      video.preload = 'auto';
+      video.src = objUrl;
+
+      await new Promise((resolve, reject) => {
+        video.onloadedmetadata = resolve;
+        video.onerror = reject;
+      });
+
+      const duration = Math.min(video.duration || 2, 4);
+      const frameCount = Math.min(36, Math.max(8, Math.round(duration * 12)));
+      const step = duration / frameCount;
+      const delayMs = Math.max(40, Math.round(step * 1000));
+
+      const rawFrames = [];
+      const delays = [];
+      let totalDuration = 0;
+
+      for (let i = 0; i < frameCount; i++) {
+        video.currentTime = Math.min(duration - 0.01, i * step);
+        await new Promise((resolve) => {
+          video.onseeked = resolve;
+        });
+        const fc = document.createElement('canvas');
+        fc.width = video.videoWidth || 320;
+        fc.height = video.videoHeight || 320;
+        fc.getContext('2d').drawImage(video, 0, 0, fc.width, fc.height);
+        rawFrames.push(fc);
+        delays.push(delayMs);
+        totalDuration += delayMs;
+      }
+
+      const previewUrl = rawFrames[0] ? rawFrames[0].toDataURL('image/png') : '';
+      return {
+        isGif: true,
+        rawFrames,
+        processedFrames: [],
+        delays,
+        totalDuration: Math.max(80, totalDuration),
+        previewUrl
+      };
+    } finally {
+      URL.revokeObjectURL(objUrl);
+    }
+  }
+
   const isGif = file.type === 'image/gif' || file.name.toLowerCase().endsWith('.gif');
   const dataUrl = await new Promise((resolve, reject) => {
     const reader = new FileReader();
